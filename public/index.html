@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Financial Literacy Assistant</title>
+
+<style>
+body{
+margin:0;
+font-family:Segoe UI;
+background:#0f172a;
+color:white;
+display:flex;
+flex-direction:column;
+height:100vh;
+}
+
+.chat-header{
+background:#3b82f6;
+padding:15px;
+font-weight:bold;
+}
+
+.chat-container{
+flex:1;
+overflow:auto;
+padding:20px;
+}
+
+.message{
+padding:10px 14px;
+border-radius:10px;
+margin-bottom:10px;
+max-width:70%;
+}
+
+.user{
+background:#3b82f6;
+margin-left:auto;
+}
+
+.bot{
+background:#1e293b;
+}
+
+.input-area{
+display:flex;
+border-top:1px solid #333;
+}
+
+.input-area input{
+flex:1;
+padding:12px;
+border:none;
+outline:none;
+}
+
+.input-area button{
+background:#3b82f6;
+color:white;
+border:none;
+padding:0 20px;
+cursor:pointer;
+}
+.suggestions{
+display:flex;
+gap:15px;
+flex-wrap:wrap;
+margin-bottom:15px;
+justify-content:center;
+}
+
+.card{
+background:#1e293b;
+padding:10px;
+border-radius:12px;
+cursor:pointer;
+text-align:center;
+width:80px;
+transition:0.2s;
+}
+
+.card:hover{
+background:#3b82f6;
+transform:scale(1.05);
+}
+
+.card img{
+width:40px;
+height:40px;
+margin-bottom:5px;
+}
+
+.card span{
+font-size:12px;
+display:block;
+}
+/* TABLE */
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:10px;
+}
+th,td{
+border:1px solid #444;
+padding:6px;
+}
+th{
+background:#334155;
+}
+</style>
+</head>
+
+<body>
+
+<div class="chat-header">Financial Literacy Assistant</div>
+
+<div class="chat-container" id="chatBox"></div>
+<div id="suggestions" class="suggestions">
+<p style="width:100%; text-align:center; margin-bottom:10px; font-weight:600;">
+  What can I help you with today?
+</p>
+  <div class="card" onclick="quickAsk('What is SIP?')">
+    <img src="https://cdn-icons-png.flaticon.com/512/3135/3135706.png">
+    <span>SIP</span>
+  </div>
+
+  <div class="card" onclick="quickAsk('What is term insurance?')">
+    <img src="https://cdn-icons-png.flaticon.com/512/2920/2920329.png">
+    <span>Insurance</span>
+  </div>
+
+  <div class="card" onclick="quickAsk('How to save money monthly?')">
+    <img src="https://cdn-icons-png.flaticon.com/512/2331/2331970.png">
+    <span>Saving</span>
+  </div>
+
+  <div class="card" onclick="quickAsk('Where should I invest ₹5000?')">
+    <img src="https://cdn-icons-png.flaticon.com/512/3064/3064197.png">
+    <span>Investing</span>
+  </div>
+
+</div>
+<div class="input-area">
+<input id="userInput" placeholder="Ask about money...">
+<button onclick="sendMessage()">Send</button>
+</div>
+
+<script>
+let chatHistory=[];
+
+async function sendMessage(){
+const sugg = document.getElementById("suggestions");
+if(sugg) sugg.style.display = "none";
+
+const input=document.getElementById("userInput");
+const message=input.value.trim();
+if(!message) return;
+
+const chatBox=document.getElementById("chatBox");
+
+/* USER */
+const userDiv=document.createElement("div");
+userDiv.className="message user";
+userDiv.innerText=message;
+chatBox.appendChild(userDiv);
+
+input.value="";
+
+/* LOADING */
+const loading=document.createElement("div");
+loading.className="message bot";
+loading.innerText="Typing...";
+chatBox.appendChild(loading);
+
+chatBox.scrollTop=chatBox.scrollHeight;
+
+let data;
+
+try{
+const response=await fetch("/chat",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+message:message,
+history:chatHistory
+})
+});
+
+data=await response.json();
+
+}catch(e){
+data={answer:"Server error"};
+}
+
+loading.remove();
+
+/* BOT */
+const botDiv=document.createElement("div");
+botDiv.className="message bot";
+botDiv.innerHTML=formatMarkdown(data.answer || "Error");
+
+chatBox.appendChild(botDiv);
+
+/* HISTORY */
+chatHistory.push({role:"user",parts:[{text:message}]});
+chatHistory.push({role:"model",parts:[{text:data.answer}]});
+
+chatBox.scrollTop=chatBox.scrollHeight;
+}
+function quickAsk(text){
+  document.getElementById("userInput").value = text;
+  sendMessage();
+}
+/* ✅ MARKDOWN FIXED */
+function formatMarkdown(text){
+
+// bold
+text = text.replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>");
+
+// tables
+const tableRegex = /((\|.*\|\n)+)/g;
+
+text = text.replace(tableRegex, function(match){
+
+const rows = match.trim().split("\n");
+let html = "<table>";
+
+rows.forEach((row,index)=>{
+
+const cols = row.split("|").filter(c=>c.trim()!="");
+
+// skip separator
+if(cols.every(c=>c.includes("---"))) return;
+
+html += "<tr>";
+
+cols.forEach(col=>{
+if(index===0){
+html += `<th>${col.trim()}</th>`;
+}else{
+html += `<td>${col.trim()}</td>`;
+}
+});
+
+html += "</tr>";
+
+});
+
+html += "</table>";
+return html;
+
+});
+
+// line breaks
+text = text.replace(/\n/g,"<br>");
+
+return text;
+}
+
+/* ENTER KEY */
+document.getElementById("userInput")
+.addEventListener("keydown",function(e){
+if(e.key==="Enter"){
+e.preventDefault();
+sendMessage();
+}
+});
+</script>
+
+</body>
+</html>
